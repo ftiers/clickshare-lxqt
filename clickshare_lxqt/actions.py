@@ -6,6 +6,8 @@ import shutil
 import subprocess
 import webbrowser
 
+from .i18n import tr
+
 
 def tool_available(name: str) -> bool:
     return shutil.which(name) is not None
@@ -15,7 +17,7 @@ def launch_google_cast_chrome(target_ip: str = "") -> tuple[bool, str]:
     """Ouvre Google Chrome prêt à diffuser via Google Cast (méthode officielle Barco Linux)."""
     chrome = shutil.which("google-chrome") or shutil.which("chromium")
     if not chrome:
-        return False, "Google Chrome / Chromium introuvable."
+        return False, tr("err_no_chrome")
 
     url = f"http://{target_ip}" if target_ip else "chrome://cast"
     args = [chrome, "--new-window"]
@@ -29,20 +31,16 @@ def launch_google_cast_chrome(target_ip: str = "") -> tuple[bool, str]:
             start_new_session=True,
         )
     except OSError as exc:
-        return False, f"Impossible de lancer Chrome : {exc}"
+        return False, tr("err_launch_chrome", exc=exc)
 
-    return (
-        True,
-        "Chrome ouvert : cliquez sur ⋮ → « Caster, enregistrer et partager » → « Caster… » "
-        "puis choisissez l'écran ClickShare (Source : « Caster l'écran »).",
-    )
+    return True, tr("ok_chrome")
 
 
 def launch_miracast() -> tuple[bool, str]:
     """Lance gnome-network-displays (Miracast / Wi-Fi Direct)."""
     bin_path = shutil.which("gnome-network-displays")
     if not bin_path:
-        return False, "gnome-network-displays n'est pas installé."
+        return False, tr("err_no_miracast")
     try:
         subprocess.Popen(
             [bin_path],
@@ -51,15 +49,15 @@ def launch_miracast() -> tuple[bool, str]:
             start_new_session=True,
         )
     except OSError as exc:
-        return False, f"Impossible de lancer gnome-network-displays : {exc}"
-    return True, "gnome-network-displays lancé — sélectionnez le boîtier ClickShare dans la liste Miracast."
+        return False, tr("err_launch_miracast", exc=exc)
+    return True, tr("ok_miracast")
 
 
 def launch_wl_present() -> tuple[bool, str]:
     """Lance wl-present pour dupliquer un écran sous Wayland / labwc."""
     bin_path = shutil.which("wl-present")
     if not bin_path:
-        return False, "wl-present n'est pas installé."
+        return False, tr("err_no_wl")
     try:
         subprocess.Popen(
             [bin_path, "mirror"],
@@ -68,28 +66,28 @@ def launch_wl_present() -> tuple[bool, str]:
             start_new_session=True,
         )
     except OSError as exc:
-        return False, f"Impossible de lancer wl-present : {exc}"
-    return True, "wl-present lancé : cliquez sur l'écran à dupliquer."
+        return False, tr("err_launch_wl", exc=exc)
+    return True, tr("ok_wl")
 
 
 def open_web_interface(ip: str, https: bool = False) -> tuple[bool, str]:
     """Ouvre l'interface web d'accueil/information du boîtier ClickShare."""
     ip = ip.strip()
     if not ip:
-        return False, "Aucune adresse IP renseignée."
+        return False, tr("err_no_ip")
     scheme = "https" if https else "http"
     url = f"{scheme}://{ip}"
     try:
         webbrowser.open(url)
     except Exception as exc:
-        return False, f"Impossible d'ouvrir {url} : {exc}"
-    return True, f"Ouverture de {url} dans le navigateur."
+        return False, tr("err_open_web", url=url, exc=exc)
+    return True, tr("ok_open_web", url=url)
 
 
 def connect_clickshare_wifi(ssid: str) -> tuple[bool, str]:
     """Tente une connexion au réseau Wi-Fi ClickShare via NetworkManager."""
     if not shutil.which("nmcli"):
-        return False, "nmcli n'est pas installé."
+        return False, tr("err_no_nmcli")
     try:
         proc = subprocess.run(
             ["nmcli", "dev", "wifi", "connect", ssid],
@@ -99,11 +97,11 @@ def connect_clickshare_wifi(ssid: str) -> tuple[bool, str]:
             check=False,
         )
     except subprocess.TimeoutExpired:
-        return False, f"Délai dépassé lors de la connexion à « {ssid} »."
+        return False, tr("err_wifi_timeout", ssid=ssid)
     except OSError as exc:
-        return False, f"Erreur nmcli : {exc}"
+        return False, tr("err_wifi_nmcli", exc=exc)
 
     if proc.returncode == 0:
-        return True, f"Connecté au Wi-Fi « {ssid} »."
-    msg = (proc.stderr or proc.stdout).strip() or "Connexion refusée."
-    return False, f"Échec de connexion à « {ssid} » : {msg}"
+        return True, tr("ok_wifi", ssid=ssid)
+    msg = (proc.stderr or proc.stdout).strip() or tr("err_wifi_refused")
+    return False, tr("err_wifi_failed", ssid=ssid, msg=msg)

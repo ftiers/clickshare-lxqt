@@ -8,7 +8,7 @@ import platform
 import subprocess
 
 __app_name__ = "ClickShare LXQt"
-__version__ = "1.1.0"
+__version__ = "1.2.0"
 __author__ = "ftiers"
 __repo_url__ = "https://github.com/ftiers/clickshare-lxqt"
 __license__ = "MIT"
@@ -16,9 +16,11 @@ __license__ = "MIT"
 
 def get_build_info() -> dict[str, str]:
     """Retourne les informations de build / commit git et d'environnement."""
+    from .i18n import tr
+
     repo_dir = Path(__file__).resolve().parent.parent
-    commit = "inconnu"
-    build_date = "inconnue"
+    commit = tr("unknown")
+    build_date = tr("unknown_f")
     try:
         proc = subprocess.run(
             ["git", "-C", str(repo_dir), "log", "-1", "--format=%h|%cs"],
@@ -32,8 +34,8 @@ def get_build_info() -> dict[str, str]:
     except Exception:
         pass
 
-    desktop = os.environ.get("XDG_CURRENT_DESKTOP", "inconnu")
-    session = os.environ.get("XDG_SESSION_TYPE", "inconnu")
+    desktop = os.environ.get("XDG_CURRENT_DESKTOP", tr("unknown"))
+    session = os.environ.get("XDG_SESSION_TYPE", tr("unknown"))
     return {
         "commit": commit,
         "build_date": build_date,

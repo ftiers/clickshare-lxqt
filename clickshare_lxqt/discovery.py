@@ -8,6 +8,8 @@ import shutil
 import subprocess
 from typing import Dict, List
 
+from .i18n import tr
+
 
 # Barco NV USB Vendor ID is 0600 (also check product strings)
 BARCO_USB_VID = "0600"
@@ -73,18 +75,18 @@ def _looks_like_clickshare(text: str) -> bool:
 def _guess_series(text: str) -> str:
     low = text.lower()
     if re.search(r"\bcb[- ]?(core|pro)\b", low):
-        return "Série CB (Bar)"
+        return tr("series_cb")
     if re.search(r"\bcx[- ]?(20|30|50)\b", low):
-        return "Série CX (Conférence)"
+        return tr("series_cx")
     if re.search(r"\bc[- ]?(5|10)\b", low):
-        return "Série C (Présentation)"
+        return tr("series_c")
     if re.search(r"\bcse[- ]?(200|800)\b", low):
-        return "Série CSE (Enterprise)"
+        return tr("series_cse")
     if re.search(r"\bcs[- ]?100\b", low):
-        return "Série CS (Classique)"
+        return tr("series_cs")
     if "clickshare" in low or "barco" in low:
         return "ClickShare"
-    return "Appareil Cast / Écran"
+    return tr("series_cast")
 
 
 def scan_mdns(timeout_sec: int = 4) -> List[ClickShareDevice]:
@@ -151,7 +153,7 @@ def scan_mdns(timeout_sec: int = 4) -> List[ClickShareDevice]:
                     name=friendly,
                     ip=ip,
                     port=port,
-                    model=model or ("ClickShare" if is_cs else "Récepteur Cast"),
+                    model=model or ("ClickShare" if is_cs else tr("model_cast_receiver")),
                     series=_guess_series(combined),
                     protocols={proto_label},
                     source="mdns",
@@ -160,9 +162,9 @@ def scan_mdns(timeout_sec: int = 4) -> List[ClickShareDevice]:
                 found[dev.key] = dev
             else:
                 dev.protocols.add(proto_label)
-                if is_cs and dev.series == "Appareil Cast / Écran":
+                if is_cs and dev.series == tr("series_cast"):
                     dev.series = _guess_series(combined)
-                if model and dev.model in ("Inconnu", "Récepteur Cast"):
+                if model and dev.model in ("Inconnu", tr("model_unknown"), tr("model_cast_receiver")):
                     dev.model = model
 
     # Trier : ClickShare en premier, puis par nom
@@ -199,11 +201,11 @@ def scan_wifi_clickshare() -> List[ClickShareDevice]:
         dev = ClickShareDevice(
             name=ssid,
             ssid=ssid,
-            model="Point d'accès ClickShare",
+            model=tr("model_wifi_ap"),
             series=_guess_series(ssid),
             protocols={"Wi-Fi ClickShare", "Web"},
             source="wifi",
-            details=f"Signal {signal}% — Sécurité : {security or 'ouverte'}",
+            details=tr("wifi_signal", signal=signal, security=security or tr("wifi_open")),
         )
         devices[dev.key] = dev
 
@@ -213,7 +215,7 @@ def scan_wifi_clickshare() -> List[ClickShareDevice]:
 def detect_usb_button() -> tuple[bool, str]:
     """Détecte si un Bouton USB Barco ClickShare est branché."""
     if not shutil.which("lsusb"):
-        return False, "lsusb indisponible"
+        return False, tr("usb_unavailable")
     try:
         proc = subprocess.run(
             ["lsusb"],
@@ -223,13 +225,13 @@ def detect_usb_button() -> tuple[bool, str]:
             check=False,
         )
     except (subprocess.TimeoutExpired, OSError):
-        return False, "Erreur lors de la vérification USB"
+        return False, tr("usb_error")
 
     for line in proc.stdout.splitlines():
         low = line.lower()
         if f"id {BARCO_USB_VID}:" in low or "barco" in low or "clickshare" in low:
             return True, line.strip()
-    return False, "Aucun bouton ClickShare USB détecté"
+    return False, tr("usb_none")
 
 
 def scan_all(include_wifi: bool = True) -> tuple[List[ClickShareDevice], tuple[bool, str]]:

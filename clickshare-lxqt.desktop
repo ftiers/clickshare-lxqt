@@ -1,7 +1,13 @@
 [Desktop Entry]
 Type=Application
 Name=ClickShare LXQt
-Comment=Projeter votre écran Linux sur un Barco ClickShare (Google Cast, Miracast, Wi-Fi)
+Comment=Cast your Linux screen to a Barco ClickShare (Google Cast, Miracast, Wi-Fi)
+Comment[fr]=Projeter votre écran Linux sur un Barco ClickShare (Google Cast, Miracast, Wi-Fi)
+Comment[es]=Proyectar su pantalla Linux en un Barco ClickShare (Google Cast, Miracast, Wi-Fi)
+Comment[de]=Linux-Bildschirm auf ein Barco ClickShare übertragen (Google Cast, Miracast, WLAN)
+Comment[it]=Proietta il tuo schermo Linux su un Barco ClickShare (Google Cast, Miracast, Wi-Fi)
+Comment[nl]=Cast je Linux-scherm naar een Barco ClickShare (Google Cast, Miracast, Wi-Fi)
+Comment[pt]=Projetar o seu ecrã Linux num Barco ClickShare (Google Cast, Miracast, Wi-Fi)
 Exec=python3 run.py
 Icon=clickshare-lxqt
 StartupWMClass=clickshare-lxqt
