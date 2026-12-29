@@ -11,7 +11,7 @@ __app_name__ = "ClickShare LXQt"
 __version__ = "1.1.0"
 __author__ = "ftiers"
 __repo_url__ = "https://github.com/ftiers/clickshare-lxqt"
-__license__ = "Open Source (interopérabilité Linux)"
+__license__ = "MIT"
 
 
 def get_build_info() -> dict[str, str]:
