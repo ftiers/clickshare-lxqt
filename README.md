@@ -73,6 +73,15 @@ rm -f ~/.local/share/applications/clickshare-lxqt.desktop \
 
 ---
 
+## Langues / Internationalisation
+
+Depuis la **v1.2.0**, ClickShare LXQt prend en charge **7 langues** : `fr`, `en`, `es`, `de`, `it`, `nl`, `pt`.
+
+- **Par défaut** : la langue du système d'exploitation (OS) est détectée automatiquement (avec repli vers l'anglais si elle n'est pas encore traduite).
+- **Changement manuel** : utilisez le menu **Langue** pour basculer immédiatement sans redémarrer (préférence sauvegardée dans `~/.config/clickshare-lxqt/config.json`).
+
+---
+
 ## Compatibilité par modèle
 
 | Série ClickShare | Google Cast (Chrome) | Miracast (Wi-Fi Direct) | Wi-Fi / Web |
