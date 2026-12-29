@@ -1,0 +1,322 @@
+"""Interface graphique native LXQt (PyQt6) pour projeter vers un Barco ClickShare."""
+
+from __future__ import annotations
+
+import sys
+from typing import List, Optional
+
+from PyQt6.QtCore import Qt, QThread, pyqtSignal
+from PyQt6.QtGui import QFont, QIcon
+from PyQt6.QtWidgets import (
+    QApplication,
+    QGroupBox,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QListWidget,
+    QListWidgetItem,
+    QMainWindow,
+    QMessageBox,
+    QPushButton,
+    QStatusBar,
+    QVBoxLayout,
+    QWidget,
+)
+
+from .actions import (
+    connect_clickshare_wifi,
+    launch_google_cast_chrome,
+    launch_miracast,
+    launch_wl_present,
+    open_web_interface,
+    tool_available,
+)
+from .discovery import ClickShareDevice, scan_all
+
+
+class ScanWorker(QThread):
+    """Thread de scan réseau/Wi-Fi/USB pour garder l'interface fluide."""
+
+    finished_scan = pyqtSignal(list, bool, str)
+
+    def run(self) -> None:
+        devices, (usb_found, usb_msg) = scan_all(include_wifi=True)
+        self.finished_scan.emit(devices, usb_found, usb_msg)
+
+
+class ClickShareWindow(QMainWindow):
+    def __init__(self) -> None:
+        super().__init__()
+        self.setWindowTitle("ClickShare LXQt — Projection sans fil")
+        self.setMinimumSize(720, 560)
+        icon = QIcon.fromTheme("clickshare-lxqt")
+        if icon.isNull():
+            icon = QIcon.fromTheme("video-display")
+        if not icon.isNull():
+            self.setWindowIcon(icon)
+
+        self._worker: Optional[ScanWorker] = None
+        self._devices: List[ClickShareDevice] = []
+        self._build_ui()
+        self.start_scan()
+
+    def _build_ui(self) -> None:
+        central = QWidget(self)
+        self.setCentralWidget(central)
+        root = QVBoxLayout(central)
+        root.setContentsMargins(14, 14, 14, 10)
+        root.setSpacing(10)
+
+        # En-tête
+        header_row = QHBoxLayout()
+        title_box = QVBoxLayout()
+        title = QLabel("Projection Barco ClickShare")
+        f = QFont()
+        f.setPointSize(14)
+        f.setBold(True)
+        title.setFont(f)
+        subtitle = QLabel(
+            "Compatible séries C / CX / CB / CSE / CS via Google Cast, Miracast, Wi-Fi & interface Web"
+        )
+        subtitle.setStyleSheet("opacity: 0.8;")
+        title_box.addWidget(title)
+        title_box.addWidget(subtitle)
+        header_row.addLayout(title_box, 1)
+
+        self.btn_refresh = QPushButton("Actualiser")
+        self.btn_refresh.setIcon(QIcon.fromTheme("view-refresh"))
+        self.btn_refresh.clicked.connect(self.start_scan)
+        header_row.addWidget(self.btn_refresh)
+        root.addLayout(header_row)
+
+        # État matériel / outils
+        self.usb_label = QLabel("USB ClickShare : vérification…")
+        self.usb_label.setWordWrap(True)
+        tools_ok = []
+        for tool, label in (
+            ("avahi-browse", "mDNS"),
+            ("google-chrome", "Chrome"),
+            ("gnome-network-displays", "Miracast"),
+            ("wl-present", "wl-present"),
+        ):
+            mark = "OK" if tool_available(tool) else "absent"
+            tools_ok.append(f"{label} : {mark}")
+        self.tools_label = QLabel("Outils — " + "  |  ".join(tools_ok))
+        self.tools_label.setStyleSheet("font-size: 11px; opacity: 0.8;")
+        root.addWidget(self.usb_label)
+        root.addWidget(self.tools_label)
+
+        # Liste des boîtiers détectés
+        list_group = QGroupBox("Boîtiers ClickShare / Récepteurs détectés")
+        list_layout = QVBoxLayout(list_group)
+        self.device_list = QListWidget()
+        self.device_list.setAlternatingRowColors(True)
+        self.device_list.currentRowChanged.connect(self._on_selection_changed)
+        list_layout.addWidget(self.device_list)
+
+        # Saisie IP manuelle (réseaux entreprise où mDNS est bloqué)
+        manual_row = QHBoxLayout()
+        manual_row.addWidget(QLabel("IP manuelle :"))
+        self.ip_input = QLineEdit()
+        self.ip_input.setPlaceholderText("ex. 192.168.10.25 (si mDNS est bloqué)")
+        self.ip_input.textChanged.connect(lambda _: self._update_buttons(self._selected_device()))
+        manual_row.addWidget(self.ip_input, 1)
+        self.btn_add_ip = QPushButton("Utiliser cette IP")
+        self.btn_add_ip.clicked.connect(self._add_manual_ip)
+        manual_row.addWidget(self.btn_add_ip)
+        list_layout.addLayout(manual_row)
+        root.addWidget(list_group, 1)
+
+        # Détails sélection
+        self.detail_label = QLabel("Sélectionnez un boîtier ou saisissez son adresse IP.")
+        self.detail_label.setWordWrap(True)
+        root.addWidget(self.detail_label)
+
+        # Boutons d'action
+        actions_group = QGroupBox("Modes de projection")
+        actions_layout = QVBoxLayout(actions_group)
+
+        row1 = QHBoxLayout()
+        self.btn_cast = QPushButton("Projeter via Google Cast (Chrome)")
+        self.btn_cast.setIcon(QIcon.fromTheme("google-chrome"))
+        self.btn_cast.setMinimumHeight(36)
+        self.btn_cast.clicked.connect(self._on_google_cast)
+        row1.addWidget(self.btn_cast)
+
+        self.btn_miracast = QPushButton("Projeter via Miracast (Wi-Fi Direct)")
+        self.btn_miracast.setIcon(QIcon.fromTheme("network-wireless"))
+        self.btn_miracast.setMinimumHeight(36)
+        self.btn_miracast.clicked.connect(self._on_miracast)
+        row1.addWidget(self.btn_miracast)
+        actions_layout.addLayout(row1)
+
+        row2 = QHBoxLayout()
+        self.btn_web = QPushButton("Ouvrir l'interface Web du boîtier")
+        self.btn_web.setIcon(QIcon.fromTheme("applications-internet"))
+        self.btn_web.clicked.connect(self._on_open_web)
+        row2.addWidget(self.btn_web)
+
+        self.btn_wifi = QPushButton("Se connecter au Wi-Fi ClickShare")
+        self.btn_wifi.setIcon(QIcon.fromTheme("network-wireless-signal-good"))
+        self.btn_wifi.clicked.connect(self._on_connect_wifi)
+        self.btn_wifi.setEnabled(False)
+        row2.addWidget(self.btn_wifi)
+
+        self.btn_wl_present = QPushButton("Recopie Wayland (wl-present)")
+        self.btn_wl_present.setIcon(QIcon.fromTheme("video-display"))
+        self.btn_wl_present.clicked.connect(self._on_wl_present)
+        row2.addWidget(self.btn_wl_present)
+        actions_layout.addLayout(row2)
+
+        root.addWidget(actions_group)
+
+        # Note de compatibilité
+        note = QLabel(
+            "Astuce : le protocole natif Barco étant propriétaire et chiffré, "
+            "Google Cast (Chrome) est la méthode recommandée pour C / CX / CB / CSE, "
+            "et Miracast / Wi-Fi pour les boîtiers compatibles Wi-Fi Direct (dont CS / CSE)."
+        )
+        note.setWordWrap(True)
+        note.setStyleSheet("font-size: 11px; opacity: 0.75;")
+        root.addWidget(note)
+
+        self.status_bar = QStatusBar()
+        self.setStatusBar(self.status_bar)
+        self.status_bar.showMessage("Prêt")
+
+    def start_scan(self) -> None:
+        if self._worker is not None and self._worker.isRunning():
+            return
+        self.btn_refresh.setEnabled(False)
+        self.status_bar.showMessage("Recherche des boîtiers ClickShare (mDNS, Wi-Fi, USB)…")
+        self._worker = ScanWorker(self)
+        self._worker.finished_scan.connect(self._on_scan_finished)
+        self._worker.start()
+
+    def _on_scan_finished(self, devices: List[ClickShareDevice], usb_found: bool, usb_msg: str) -> None:
+        self.btn_refresh.setEnabled(True)
+        if usb_found:
+            self.usb_label.setText(f"Bouton ClickShare USB détecté : {usb_msg}")
+        else:
+            self.usb_label.setText(f"USB ClickShare : {usb_msg}")
+
+        self._devices = devices
+        self.device_list.clear()
+
+        if not devices:
+            placeholder = QListWidgetItem(
+                "Aucun boîtier détecté automatiquement. Utilisez l'IP manuelle, Chrome Cast ou Miracast."
+            )
+            placeholder.setFlags(Qt.ItemFlag.NoItemFlags)
+            self.device_list.addItem(placeholder)
+            self.status_bar.showMessage("Scan terminé : aucun boîtier détecté.")
+            self._update_buttons(None)
+            return
+
+        for dev in devices:
+            target = dev.ip or dev.ssid or "—"
+            text = f"{dev.name}  [{dev.series}]  —  {target}  ({dev.display_protocols})"
+            item = QListWidgetItem(text)
+            item.setData(Qt.ItemDataRole.UserRole, dev)
+            self.device_list.addItem(item)
+
+        self.device_list.setCurrentRow(0)
+        self.status_bar.showMessage(f"Scan terminé : {len(devices)} appareil(s) détecté(s).")
+
+    def _selected_device(self) -> Optional[ClickShareDevice]:
+        item = self.device_list.currentItem()
+        if item is None:
+            return None
+        dev = item.data(Qt.ItemDataRole.UserRole)
+        return dev if isinstance(dev, ClickShareDevice) else None
+
+    def _on_selection_changed(self, row: int) -> None:
+        dev = self._selected_device()
+        self._update_buttons(dev)
+
+    def _update_buttons(self, dev: Optional[ClickShareDevice]) -> None:
+        if dev is None:
+            self.detail_label.setText("Sélectionnez un boîtier ou saisissez son adresse IP.")
+            self.btn_wifi.setEnabled(False)
+            self.btn_web.setEnabled(bool(self.ip_input.text().strip()))
+            return
+
+        info_parts = [f"<b>{dev.name}</b> — {dev.series}"]
+        if dev.ip:
+            info_parts.append(f"IP : {dev.ip}")
+        if dev.ssid:
+            info_parts.append(f"Wi-Fi : {dev.ssid}")
+        if dev.protocols:
+            info_parts.append(f"Protocoles : {dev.display_protocols}")
+        if dev.details:
+            info_parts.append(dev.details)
+        self.detail_label.setText("  |  ".join(info_parts))
+        self.btn_wifi.setEnabled(bool(dev.ssid))
+        self.btn_web.setEnabled(bool(dev.ip or self.ip_input.text().strip()))
+
+    def _add_manual_ip(self) -> None:
+        ip = self.ip_input.text().strip()
+        if not ip:
+            return
+        dev = ClickShareDevice(
+            name=f"ClickShare ({ip})",
+            ip=ip,
+            model="Manuel",
+            series="ClickShare",
+            protocols={"Google Cast", "Web"},
+            source="manual",
+            details="Ajouté manuellement",
+        )
+        self._devices.insert(0, dev)
+        item = QListWidgetItem(f"{dev.name}  [{dev.series}]  —  {dev.ip}  ({dev.display_protocols})")
+        item.setData(Qt.ItemDataRole.UserRole, dev)
+        self.device_list.insertItem(0, item)
+        self.device_list.setCurrentRow(0)
+        self.status_bar.showMessage(f"Boîtier manuel ajouté : {ip}")
+
+    def _show_result(self, ok: bool, msg: str, title: str = "ClickShare LXQt") -> None:
+        self.status_bar.showMessage(msg)
+        if not ok:
+            QMessageBox.warning(self, title, msg)
+
+    def _on_google_cast(self) -> None:
+        dev = self._selected_device()
+        ip = (dev.ip if dev else "") or self.ip_input.text().strip()
+        ok, msg = launch_google_cast_chrome(ip)
+        self._show_result(ok, msg, "Google Cast (Chrome)")
+        if ok:
+            QMessageBox.information(self, "Google Cast (Chrome)", msg)
+
+    def _on_miracast(self) -> None:
+        ok, msg = launch_miracast()
+        self._show_result(ok, msg, "Miracast")
+
+    def _on_wl_present(self) -> None:
+        ok, msg = launch_wl_present()
+        self._show_result(ok, msg, "wl-present")
+
+    def _on_open_web(self) -> None:
+        dev = self._selected_device()
+        ip = (dev.ip if dev else "") or self.ip_input.text().strip()
+        ok, msg = open_web_interface(ip, https=False)
+        self._show_result(ok, msg, "Interface Web")
+
+    def _on_connect_wifi(self) -> None:
+        dev = self._selected_device()
+        if dev is None or not dev.ssid:
+            return
+        ok, msg = connect_clickshare_wifi(dev.ssid)
+        self._show_result(ok, msg, "Connexion Wi-Fi ClickShare")
+
+    def closeEvent(self, event) -> None:  # noqa: N802
+        if self._worker is not None and self._worker.isRunning():
+            self._worker.wait(5000)
+        super().closeEvent(event)
+
+
+def main() -> int:
+    app = QApplication(sys.argv)
+    app.setApplicationName("ClickShare LXQt")
+    win = ClickShareWindow()
+    win.show()
+    return app.exec()
