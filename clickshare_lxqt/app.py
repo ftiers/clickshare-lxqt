@@ -6,9 +6,13 @@ import sys
 from typing import List, Optional
 
 from PyQt6.QtCore import Qt, QThread, pyqtSignal
-from PyQt6.QtGui import QFont, QIcon
+from PyQt6.QtCore import qVersion
+from PyQt6.QtGui import QAction, QFont, QIcon, QKeySequence
 from PyQt6.QtWidgets import (
     QApplication,
+    QDialog,
+    QDialogButtonBox,
+    QFormLayout,
     QGroupBox,
     QHBoxLayout,
     QLabel,
@@ -19,9 +23,12 @@ from PyQt6.QtWidgets import (
     QMessageBox,
     QPushButton,
     QStatusBar,
+    QTextBrowser,
     QVBoxLayout,
     QWidget,
 )
+
+from . import __app_name__, __author__, __license__, __repo_url__, __version__, get_build_info
 
 from .actions import (
     connect_clickshare_wifi,
@@ -32,6 +39,122 @@ from .actions import (
     tool_available,
 )
 from .discovery import ClickShareDevice, scan_all
+
+
+MANUAL_HTML = f"""
+<h2>Manuel d'utilisation — {__app_name__}</h2>
+<p>Cette application permet de découvrir et de projeter votre écran Linux vers un boîtier <b>Barco ClickShare</b> (séries C, CX, CB, CSE et CS) en s'appuyant sur les protocoles standards pris en charge sous Linux.</p>
+
+<h3>1. Découverte des boîtiers</h3>
+<ul>
+  <li>Au lancement (et via <b>Actualiser</b> / <code>F5</code>), l'application recherche automatiquement :
+    <ul>
+      <li>les services <b>mDNS / Avahi</b> (<code>_googlecast._tcp</code>, <code>_airplay._tcp</code>, <code>_clickshare._tcp</code>, <code>_http._tcp</code>),</li>
+      <li>les réseaux Wi-Fi <code>ClickShare-*</code> à proximité (via <code>nmcli</code>),</li>
+      <li>un éventuel <b>bouton USB ClickShare</b> branché (via <code>lsusb</code>).</li>
+    </ul>
+  </li>
+  <li><b>IP manuelle :</b> sur un réseau d'entreprise qui bloque le multicast mDNS, saisissez l'IP affichée sur l'écran de la salle puis cliquez sur <b>Utiliser cette IP</b>.</li>
+</ul>
+
+<h3>2. Modes de projection</h3>
+<ul>
+  <li><b>Google Cast (Chrome) — recommandé :</b> ouvre Google Chrome. Cliquez sur <b>⋮ → Caster, enregistrer et partager → Caster…</b>, choisissez <b>Source : Caster l'écran</b>, puis sélectionnez le boîtier ClickShare.</li>
+  <li><b>Miracast (Wi-Fi Direct) :</b> lance <code>gnome-network-displays</code>. Sélectionnez l'écran sans fil de la salle dans la liste.</li>
+  <li><b>Interface Web du boîtier :</b> ouvre <code>http://&lt;ip&gt;</code> dans votre navigateur par défaut.</li>
+  <li><b>Wi-Fi ClickShare :</b> se connecte au point d'accès <code>ClickShare-*</code> sélectionné (utile pour les séries CS / CSE).</li>
+  <li><b>Recopie Wayland (<code>wl-present</code>) :</b> duplique un écran ou une zone vers un moniteur/projecteur secondaire sous <code>labwc</code> / wlroots.</li>
+</ul>
+
+<h3>3. Compatibilité par série</h3>
+<table border="1" cellspacing="0" cellpadding="4">
+  <tr><th>Série</th><th>Google Cast</th><th>Miracast</th><th>Wi-Fi / Web</th></tr>
+  <tr><td><b>C-5 / C-10</b></td><td>Oui</td><td>Oui</td><td>Oui</td></tr>
+  <tr><td><b>CX-20 / CX-30 / CX-50</b></td><td>Oui</td><td>Oui</td><td>Oui</td></tr>
+  <tr><td><b>CB Core / CB Pro</b></td><td>Oui</td><td>Oui</td><td>Oui</td></tr>
+  <tr><td><b>CSE-200 / CSE-800</b></td><td>Selon firmware</td><td>Selon config</td><td>Oui</td></tr>
+  <tr><td><b>CS-100</b></td><td>Non</td><td>Non</td><td>Découverte / Web</td></tr>
+</table>
+
+<h3>4. Limites connues</h3>
+<ul>
+  <li>Le protocole natif Barco ClickShare et l'appairage du bouton USB sont <b>propriétaires et chiffrés</b>.</li>
+  <li>Google Cast et Miracast doivent être activés sur le boîtier par l'administrateur IT.</li>
+  <li>En cas d'erreur de certificat Web, essayez <code>https://&lt;ip&gt;</code> dans votre navigateur.</li>
+</ul>
+
+<p>Documentation complète : <a href="{__repo_url__}">{__repo_url__}</a></p>
+"""
+
+
+class ManualDialog(QDialog):
+    def __init__(self, parent: Optional[QWidget] = None) -> None:
+        super().__init__(parent)
+        self.setWindowTitle(f"Manuel d'utilisation — {__app_name__}")
+        self.resize(680, 520)
+        layout = QVBoxLayout(self)
+
+        browser = QTextBrowser(self)
+        browser.setOpenExternalLinks(True)
+        browser.setHtml(MANUAL_HTML)
+        layout.addWidget(browser, 1)
+
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close, parent=self)
+        buttons.rejected.connect(self.reject)
+        layout.addWidget(buttons)
+
+
+class AboutDialog(QDialog):
+    def __init__(self, parent: Optional[QWidget] = None) -> None:
+        super().__init__(parent)
+        self.setWindowTitle(f"À propos de {__app_name__}")
+        self.setMinimumWidth(460)
+        build = get_build_info()
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(18, 18, 18, 14)
+        layout.setSpacing(12)
+
+        top = QHBoxLayout()
+        icon_label = QLabel()
+        icon = QIcon.fromTheme("clickshare-lxqt")
+        if not icon.isNull():
+            icon_label.setPixmap(icon.pixmap(64, 64))
+        top.addWidget(icon_label)
+
+        title_col = QVBoxLayout()
+        name_lbl = QLabel(__app_name__)
+        f = QFont()
+        f.setPointSize(14)
+        f.setBold(True)
+        name_lbl.setFont(f)
+        desc_lbl = QLabel("Client natif LXQt (PyQt6) pour la projection vers Barco ClickShare.")
+        desc_lbl.setWordWrap(True)
+        title_col.addWidget(name_lbl)
+        title_col.addWidget(desc_lbl)
+        top.addLayout(title_col, 1)
+        layout.addLayout(top)
+
+        form = QFormLayout()
+        form.setVerticalSpacing(6)
+        form.addRow("<b>Version :</b>", QLabel(__version__))
+        form.addRow("<b>Build / Commit :</b>", QLabel(f"<code>{build['commit']}</code> ({build['build_date']})"))
+        form.addRow("<b>Développeur :</b>", QLabel(__author__))
+
+        repo_lbl = QLabel(f'<a href="{__repo_url__}">{__repo_url__}</a>')
+        repo_lbl.setOpenExternalLinks(True)
+        repo_lbl.setTextInteractionFlags(Qt.TextInteractionFlag.TextBrowserInteraction)
+        form.addRow("<b>Dépôt Git :</b>", repo_lbl)
+
+        form.addRow("<b>Licence :</b>", QLabel(__license__))
+        form.addRow("<b>Python / Qt :</b>", QLabel(f"Python {build['python']}  |  Qt {qVersion()}"))
+        form.addRow("<b>Système :</b>", QLabel(build["system"]))
+        form.addRow("<b>Session :</b>", QLabel(build["desktop"]))
+        layout.addLayout(form)
+
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close, parent=self)
+        buttons.rejected.connect(self.reject)
+        layout.addWidget(buttons)
 
 
 class ScanWorker(QThread):
@@ -57,8 +180,39 @@ class ClickShareWindow(QMainWindow):
 
         self._worker: Optional[ScanWorker] = None
         self._devices: List[ClickShareDevice] = []
+        self._build_menus()
         self._build_ui()
         self.start_scan()
+
+    def _build_menus(self) -> None:
+        menu_bar = self.menuBar()
+
+        file_menu = menu_bar.addMenu("&Fichier")
+        act_refresh = QAction(QIcon.fromTheme("view-refresh"), "&Actualiser", self)
+        act_refresh.setShortcut(QKeySequence("F5"))
+        act_refresh.triggered.connect(self.start_scan)
+        file_menu.addAction(act_refresh)
+        file_menu.addSeparator()
+        act_quit = QAction(QIcon.fromTheme("application-exit"), "&Quitter", self)
+        act_quit.setShortcut(QKeySequence("Ctrl+Q"))
+        act_quit.triggered.connect(self.close)
+        file_menu.addAction(act_quit)
+
+        help_menu = menu_bar.addMenu("&Aide")
+        act_manual = QAction(QIcon.fromTheme("help-contents"), "&Manuel d'utilisation…", self)
+        act_manual.setShortcut(QKeySequence("F1"))
+        act_manual.triggered.connect(self._show_manual)
+        help_menu.addAction(act_manual)
+        help_menu.addSeparator()
+        act_about = QAction(QIcon.fromTheme("help-about"), "À &propos…", self)
+        act_about.triggered.connect(self._show_about)
+        help_menu.addAction(act_about)
+
+    def _show_manual(self) -> None:
+        ManualDialog(self).exec()
+
+    def _show_about(self) -> None:
+        AboutDialog(self).exec()
 
     def _build_ui(self) -> None:
         central = QWidget(self)
