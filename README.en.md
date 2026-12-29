@@ -1,5 +1,5 @@
 <div align="right">
-  🌐 <b>Language:</b> <a href="README.md">🇫🇷 Français</a> | <b>🇬🇧 English</b>
+  🌐 <a href="README.md">🇫🇷 FR</a> | <b>🇬🇧 EN</b> | <a href="README.es.md">🇪🇸 ES</a> | <a href="README.de.md">🇩🇪 DE</a> | <a href="README.it.md">🇮🇹 IT</a> | <a href="README.nl.md">🇳🇱 NL</a> | <a href="README.pt.md">🇵🇹 PT</a>
 </div>
 
 # ClickShare LXQt
