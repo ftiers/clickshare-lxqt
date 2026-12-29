@@ -1,11 +1,13 @@
+<div align="right">
+  🌐 <b>Language:</b> <a href="README.md">🇫🇷 Français</a> | <b>🇬🇧 English</b>
+</div>
+
 # ClickShare LXQt
 
 [![Release](https://img.shields.io/github/v/release/ftiers/clickshare-lxqt)](https://github.com/ftiers/clickshare-lxqt/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Platform: Linux](https://img.shields.io/badge/Platform-Linux%20%7C%20LXQt%20%7C%20Wayland-informational)](https://github.com/ftiers/clickshare-lxqt)
 [![Languages: 7](https://img.shields.io/badge/Languages-FR%20%7C%20EN%20%7C%20ES%20%7C%20DE%20%7C%20IT%20%7C%20NL%20%7C%20PT-green.svg)](#languages--internationalization)
-
-**[Français](README.md)** | **English**
 
 Native **LXQt (PyQt6)** desktop application to discover and cast your Linux screen (Wayland / `labwc` or X11) to a **Barco ClickShare** base unit (**C, CX, CB, CSE, CS** series).
 

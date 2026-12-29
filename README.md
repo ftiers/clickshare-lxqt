@@ -1,10 +1,13 @@
+<div align="right">
+  🌐 <b>Langue :</b> <b>🇫🇷 Français</b> | <a href="README.en.md">🇬🇧 English</a>
+</div>
+
 # ClickShare LXQt
 
 [![Release](https://img.shields.io/github/v/release/ftiers/clickshare-lxqt)](https://github.com/ftiers/clickshare-lxqt/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Platform: Linux](https://img.shields.io/badge/Platform-Linux%20%7C%20LXQt%20%7C%20Wayland-informational)](https://github.com/ftiers/clickshare-lxqt)
-
-**Français** | **[English](README.en.md)**
+[![Langues: 7](https://img.shields.io/badge/Langues-FR%20%7C%20EN%20%7C%20ES%20%7C%20DE%20%7C%20IT%20%7C%20NL%20%7C%20PT-green.svg)](#langues--internationalisation)
 
 Application native **LXQt (PyQt6)** permettant de découvrir et de projeter votre PC Linux (Wayland / `labwc` ou X11) vers un boîtier **Barco ClickShare** (séries **C, CX, CB, CSE, CS**).
 
