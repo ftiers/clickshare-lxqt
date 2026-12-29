@@ -16,6 +16,7 @@ Name=ClickShare LXQt
 Comment=Projeter votre écran Linux sur un Barco ClickShare (Google Cast, Miracast, Wi-Fi)
 Exec=python3 ${REPO_DIR}/run.py
 Icon=clickshare-lxqt
+StartupWMClass=clickshare-lxqt
 Terminal=false
 Categories=Network;AudioVideo;Utility;
 Keywords=clickshare;barco;cast;miracast;projection;screen;

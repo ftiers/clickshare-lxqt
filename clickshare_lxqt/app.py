@@ -317,6 +317,10 @@ class ClickShareWindow(QMainWindow):
 def main() -> int:
     app = QApplication(sys.argv)
     app.setApplicationName("ClickShare LXQt")
+    app.setDesktopFileName("clickshare-lxqt")
+    icon = QIcon.fromTheme("clickshare-lxqt")
+    if not icon.isNull():
+        app.setWindowIcon(icon)
     win = ClickShareWindow()
     win.show()
     return app.exec()
