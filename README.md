@@ -1,25 +1,105 @@
 # ClickShare LXQt
 
-Application native **LXQt (PyQt6)** permettant de découvrir et projeter votre PC Linux (Wayland / `labwc`) vers un boîtier **Barco ClickShare** (séries **C, CX, CB, CSE, CS**).
+Application native **LXQt (PyQt6)** permettant de découvrir et de projeter votre PC Linux (Wayland / `labwc` ou X11) vers un boîtier **Barco ClickShare** (séries **C, CX, CB, CSE, CS**).
 
-## Fonctionnalités
-- **Découverte automatique** via :
-  - **mDNS / Avahi** (`_googlecast._tcp`, `_airplay._tcp`, `_clickshare._tcp`, `_http._tcp`)
-  - **Wi-Fi** (`nmcli`) pour les points d'accès `ClickShare-*` (pratique pour CS-100 / CSE-200)
-  - **USB** (`lsusb`) pour détecter si un bouton ClickShare Barco est branché
-- **Saisie d'IP manuelle** pour les réseaux d'entreprise où le multicast mDNS est filtré.
-- **Modes de projection** :
-  - **Google Cast (Chrome)** — méthode officiellement recommandée par Barco sur Linux.
-  - **Miracast (Wi-Fi Direct)** via `gnome-network-displays`.
-  - **Interface Web** du boîtier (`http://<ip>`).
-  - **Connexion au Wi-Fi ClickShare** en un clic.
-  - **Recopie écran Wayland** via `wl-present`.
+![Logo ClickShare LXQt](clickshare-lxqt.svg)
 
-## Lancement
+---
+
+## Prérequis
+
+| Paquet / Outil | Rôle | Obligatoire ? |
+|---|---|---|
+| `python3` + `python3-pyqt6` | Interface graphique native LXQt | **Oui** |
+| `avahi-utils` (`avahi-browse`) | Découverte automatique mDNS sur le réseau local | Recommandé |
+| `google-chrome` (ou `chromium`) | Projection **Google Cast** (méthode officielle Barco Linux) | Recommandé |
+| `gnome-network-displays` | Projection **Miracast (Wi-Fi Direct)** | Optionnel |
+| `network-manager` (`nmcli`) | Scan et connexion aux Wi-Fi `ClickShare-*` | Optionnel |
+| `usbutils` (`lsusb`) | Détection d'un bouton USB Barco ClickShare | Optionnel |
+| `wl-mirror` (`wl-present`) | Recopie d'écran rapide sous Wayland / `labwc` | Optionnel |
+
+Installation rapide sous **Debian / Ubuntu** :
 ```bash
-python3 /home/francois/.gemini/antigravity/scratch/clickshare-lxqt/run.py
+sudo apt-get install -y python3-pyqt6 avahi-utils network-manager usbutils gnome-network-displays wl-mirror
 ```
 
-Le raccourci menu Applications est installé dans `~/.local/share/applications/clickshare-lxqt.desktop`.
+---
 
-> **Remarque technique** : le protocole natif Barco ClickShare et l'appairage du bouton USB sont propriétaires et chiffrés. Cette application s'appuie donc sur les protocoles standards officiellement pris en charge par ClickShare sous Linux.
+## Installation
+
+```bash
+git clone https://github.com/ftiers/clickshare-lxqt.git
+cd clickshare-lxqt
+./install.sh
+```
+
+Le script `install.sh` installe :
+- l'icône vectorielle dans `~/.local/share/icons/hicolor/scalable/apps/clickshare-lxqt.svg`
+- le raccourci dans le menu **Applications** (`~/.local/share/applications/clickshare-lxqt.desktop`)
+
+Pour lancer sans installer :
+```bash
+python3 run.py
+```
+
+### Désinstallation
+```bash
+rm -f ~/.local/share/applications/clickshare-lxqt.desktop \
+      ~/.local/share/icons/hicolor/scalable/apps/clickshare-lxqt.svg
+```
+
+---
+
+## Mode opératoire (Utilisation)
+
+1. **Ouvrir l'application** depuis le menu **Applications → ClickShare LXQt** (ou `python3 run.py`).
+2. **Découverte automatique** : au démarrage (et via **Actualiser**), l'application scanne :
+   - les services mDNS (`_googlecast._tcp`, `_airplay._tcp`, `_clickshare._tcp`, `_http._tcp`),
+   - les réseaux Wi-Fi `ClickShare-*` à proximité,
+   - les ports USB pour détecter la présence d'un **Bouton ClickShare**.
+3. **Si aucun boîtier n'apparaît** (réseau d'entreprise filtrant le multicast mDNS) : saisissez l'adresse IP affichée sur l'écran de la salle dans le champ **IP manuelle**, puis cliquez sur **Utiliser cette IP**.
+4. **Choisir un mode de projection** :
+   - **Projeter via Google Cast (Chrome)** *(recommandé)* : ouvre Google Chrome ; cliquez sur **⋮ → Caster, enregistrer et partager → Caster…**, sélectionnez **Source : Caster l'écran**, puis choisissez le boîtier ClickShare.
+   - **Projeter via Miracast (Wi-Fi Direct)** : lance `gnome-network-displays` ; sélectionnez le boîtier dans la liste des écrans sans fil.
+   - **Ouvrir l'interface Web du boîtier** : ouvre `http://<ip>` dans le navigateur par défaut.
+   - **Se connecter au Wi-Fi ClickShare** : se connecte via `nmcli` au point d'accès `ClickShare-*` sélectionné.
+   - **Recopie Wayland (`wl-present`)** : permet de dupliquer un écran ou une zone vers un moniteur/projecteur secondaire sous `labwc` / wlroots.
+
+---
+
+## Compatibilité par modèle
+
+| Série ClickShare | Google Cast (Chrome) | Miracast (Wi-Fi Direct) | Wi-Fi / Web |
+|---|---|---|---|
+| **C-5 / C-10** | ✅ Oui | ✅ Oui | ✅ Oui |
+| **CX-20 / CX-30 / CX-50** | ✅ Oui | ✅ Oui | ✅ Oui |
+| **CB Core / CB Pro** | ✅ Oui | ✅ Oui | ✅ Oui |
+| **CSE-200 / CSE-800** | ⚠️ Selon firmware | ⚠️ Selon configuration | ✅ Oui |
+| **CS-100** | ❌ Non | ❌ Non | ✅ Découverte / Web uniquement |
+
+---
+
+## Limites connues
+
+- **Protocole propriétaire fermé** : Barco ne publie ni spécification ouverte ni client Linux moderne. Le protocole natif ClickShare (et l'appairage cryptographique du bouton USB) est propriétaire et chiffré ; cette application ne le réimplémente pas.
+- **Bouton USB ClickShare** : sa présence est détectée (`lsusb`, Vendor ID `0600`), mais l'exécutable stocké sur le bouton ne fonctionne pas nativement sous Linux.
+- **Réseaux d'entreprise (mDNS bloqué)** : la découverte automatique peut ne rien afficher si le Wi-Fi de la salle isole les clients ou bloque le trafic multicast mDNS. Utilisez alors l'**IP manuelle** ou **Miracast (Wi-Fi Direct)**.
+- **Dépendance aux options activées sur le boîtier** : Google Cast et Miracast doivent être autorisés par l'administrateur IT sur la base unit ClickShare.
+
+---
+
+## Dépannage rapide
+
+- **Aucun appareil mDNS trouvé** : vérifiez que le service Avahi tourne :
+  ```bash
+  systemctl status avahi-daemon
+  avahi-browse -rt _googlecast._tcp
+  ```
+- **Miracast ne détecte rien** : vérifiez que le Wi-Fi est activé et lancez `gnome-network-displays` depuis un terminal pour voir les éventuels messages d'erreur.
+- **L'interface Web refuse HTTP** : essayez `https://<ip>` dans votre navigateur (certificat auto-signé fréquent sur les boîtiers ClickShare).
+
+---
+
+## Licence
+
+Projet open source fourni tel quel, à usage d'interopérabilité Linux.
